@@ -1,6 +1,5 @@
-kisan_milan.db
 __pycache__/
 *.pyc
+.pytest_cache/
+*.db
 .env
-venv/
-.venv/

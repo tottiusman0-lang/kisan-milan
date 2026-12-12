@@ -420,6 +420,15 @@ h1.hero-title{font-size:clamp(42px,7vw,68px);max-width:760px}.role-hero + .secti
 .map-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
 .map-actions a{display:inline-flex;padding:9px 12px;border:1px solid var(--border);border-radius:10px;text-decoration:none;font-size:12px;font-weight:700;color:var(--green);background:var(--white)}
 
+
+/* Kisan Milan regional voice guide */
+.voice-guide{position:sticky;top:0;z-index:80;margin:0 0 12px;padding:10px 14px;background:#fff;border:1px solid #dce9df;border-radius:0 0 16px 16px;box-shadow:0 5px 18px rgba(20,60,35,.10);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.voice-guide .vg-title{font-weight:800;color:#145a38;font-size:13px;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.voice-guide .vg-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-left:auto}
+.voice-guide button,.voice-guide select{border:1px solid #cbdccf;border-radius:10px;background:#f6faf7;color:#174b31;padding:8px 10px;font:600 12px inherit;cursor:pointer}
+.voice-guide .vg-play{background:#176b43;color:#fff;border-color:#176b43}
+.voice-guide .vg-status{font-size:11px;color:#64756a;flex-basis:100%;padding-left:2px}
+@media(max-width:520px){.voice-guide{gap:7px;padding:9px}.voice-guide .vg-actions{margin-left:0;width:100%}.voice-guide button,.voice-guide select{flex:1}}
 </style>
 </head>
 <body>
@@ -433,6 +442,19 @@ h1.hero-title{font-size:clamp(42px,7vw,68px);max-width:760px}.role-hero + .secti
 </div>
 </div>
 <div class="app" id="app">
+<!-- Regional voice assistant: automatic page guidance plus replay and mute -->
+<div class="voice-guide" id="voice-guide" aria-label="Kisan Milan voice assistant">
+  <div class="vg-title"><span aria-hidden="true">🎙️</span><span id="vg-heading">Kisan Milan Voice Guide</span></div>
+  <div class="vg-actions">
+    <select id="vg-language" aria-label="Voice language" onchange="setVoiceLanguage(this.value)">
+      <option value="te">తెలుగు</option><option value="hi">हिन्दी</option><option value="en">English</option>
+    </select>
+    <button class="vg-play" id="vg-play" type="button" onclick="replayVoiceGuide()">▶ Play guide</button>
+    <button id="vg-mute" type="button" onclick="toggleVoiceMute()" aria-pressed="false">🔊 Mute</button>
+    <button id="vg-stop" type="button" onclick="stopVoiceGuide()">■ Stop</button>
+  </div>
+  <div class="vg-status" id="vg-status" aria-live="polite">Automatic guidance is ready. Choose a language and tap Play guide.</div>
+</div>
 <!-- ============ ROLE SELECT ============ -->
 <div class="view active" id="view-role">
 <div class="topbar" style="border-bottom:none; background:transparent;">
@@ -1522,6 +1544,7 @@ function applyLang(lang){
   document.body.className = lang==='te' ? 'lang-te' : (lang==='hi' ? 'lang-hi' : '');
   buildLangPills();
   buildNavRows();
+  if(typeof updateVoiceGuideControls==='function') updateVoiceGuideControls();
   document.documentElement.lang = lang;
   updateAuthMode();
   renderHistory();
@@ -1548,6 +1571,38 @@ function buildLangPills(){
     });
   });
 }
+
+/* ---------------- REGIONAL VOICE ASSISTANT ---------------- */
+const voiceGuideState={muted:false,lastText:'',lastView:'',hasInteracted:false};
+const voiceGuideCopy={
+ en:{heading:'Kisan Milan Voice Guide',play:'▶ Play guide',replay:'↻ Replay',mute:'🔊 Mute',unmute:'🔇 Unmute',ready:'Automatic guidance is ready. Tap Play guide to hear this page.',unsupported:'Speech playback is not supported in this browser. Try Chrome on Android.',muted:'Voice guidance is muted.',speaking:'Speaking page instructions…',stopped:'Voice guidance stopped.',
+ role:'Welcome to Kisan Milan. Choose Farmer if you want to sell your crops, or Buyer if you want to purchase crops. Select your language above. Tap either role to continue.',authFarmer:'Farmer sign in. Enter your registered email address and password. If you are new, choose Create account and enter your name too.',authBuyer:'Buyer sign in. Enter your registered email address and password. If you are new, choose Create account and enter your name too.',
+ fDash:'Welcome to the Farmer dashboard. Choose Sell or List Crop to publish your produce, Mandi Bhav to review market information, Quality Check to review crop quality, or Logistics and Storage for delivery details.',fSell:'On Sell or List Crop, enter your crop name, quantity, expected price and location. Follow the fields on this page, then submit your crop listing.',fMandi:'This page shows mandi and market information. Compare the displayed reference prices and buyer offers before deciding.',fQuality:'Use the Quality Check page to review the crop quality information and available verification steps.',fDelivery:'This page explains logistics and storage. Review pickup, delivery and estimated transport details.',fOrders:'Here you can review buyer offers, orders and payment information. Open an offer to review it and choose whether to accept or reject.',
+ bDash:'Welcome to the Buyer dashboard. Find crops to view farmer listings and offers, review quality information, and track your orders and deliveries.',bFind:'On Find Crops, browse available farmer listings. Open a listing to review crop details and available information before sending an offer.',bQuality:'Use this page to review crop quality and verification information.',bOrders:'This page shows your orders and requirements. Review order details and their current status.',bTrack:'Use this page to follow your delivery and order progress.',driver:'Welcome to the logistics view. Review the delivery information shown on this page.'},
+ hi:{heading:'किसान मिलन वॉइस सहायक',play:'▶ निर्देश सुनें',replay:'↻ फिर सुनें',mute:'🔊 म्यूट',unmute:'🔇 आवाज़ चालू',ready:'इस पेज के निर्देश सुनने के लिए निर्देश सुनें दबाएँ।',unsupported:'इस ब्राउज़र में आवाज़ चलाने की सुविधा उपलब्ध नहीं है। Android पर Chrome इस्तेमाल करें।',muted:'वॉइस निर्देश म्यूट हैं।',speaking:'पेज के निर्देश बताए जा रहे हैं…',stopped:'वॉइस निर्देश रोक दिए गए।',
+ role:'किसान मिलन में आपका स्वागत है। यदि आप अपनी फसल बेचना चाहते हैं तो किसान चुनें। यदि आप फसल खरीदना चाहते हैं तो खरीदार चुनें। ऊपर अपनी भाषा चुनें और आगे बढ़ने के लिए भूमिका चुनें।',authFarmer:'किसान लॉगिन। अपना पंजीकृत ईमेल और पासवर्ड भरें। नए उपयोगकर्ता खाता बनाएं चुनें और अपना नाम भी भरें।',authBuyer:'खरीदार लॉगिन। अपना पंजीकृत ईमेल और पासवर्ड भरें। नए उपयोगकर्ता खाता बनाएं चुनें और अपना नाम भी भरें।',
+ fDash:'किसान डैशबोर्ड में आपका स्वागत है। फसल बेचने या सूचीबद्ध करने के लिए फसल बेचें चुनें। मंडी जानकारी के लिए मंडी भाव, गुणवत्ता के लिए गुणवत्ता जांच और डिलीवरी जानकारी के लिए लॉजिस्टिक्स चुनें।',fSell:'फसल सूचीबद्ध करने के लिए फसल का नाम, मात्रा, अपेक्षित कीमत और स्थान भरें। सभी जानकारी जांचकर अपनी फसल की सूची जमा करें।',fMandi:'इस पेज पर मंडी और बाजार की जानकारी देखें। निर्णय लेने से पहले दिखाई गई संदर्भ कीमतों और खरीदारों के प्रस्तावों की तुलना करें।',fQuality:'फसल की गुणवत्ता और उपलब्ध सत्यापन चरणों की जानकारी के लिए गुणवत्ता जांच पेज देखें।',fDelivery:'इस पेज पर पिकअप, डिलीवरी और अनुमानित परिवहन की जानकारी देखें।',fOrders:'यहाँ खरीदारों के प्रस्ताव, ऑर्डर और भुगतान की जानकारी देखें। प्रस्ताव पढ़कर स्वीकार या अस्वीकार करें।',
+ bDash:'खरीदार डैशबोर्ड में आपका स्वागत है। किसानों की फसल देखने के लिए फसल खोजें चुनें। गुणवत्ता की जानकारी देखें और अपने ऑर्डर तथा डिलीवरी की स्थिति जांचें।',bFind:'फसल खोजें पेज पर उपलब्ध किसान सूचियाँ देखें। प्रस्ताव भेजने से पहले फसल का विवरण और उपलब्ध जानकारी पढ़ें।',bQuality:'इस पेज पर फसल की गुणवत्ता और सत्यापन की जानकारी देखें।',bOrders:'इस पेज पर अपने ऑर्डर और आवश्यकताओं की जानकारी तथा उनकी वर्तमान स्थिति देखें।',bTrack:'इस पेज पर अपनी डिलीवरी और ऑर्डर की प्रगति देखें।',driver:'लॉजिस्टिक्स व्यू में आपका स्वागत है। इस पेज पर डिलीवरी की जानकारी देखें।'},
+ te:{heading:'కిసాన్ మిలన్ వాయిస్ సహాయకుడు',play:'▶ సూచనలు వినండి',replay:'↻ మళ్లీ వినండి',mute:'🔊 మ్యూట్',unmute:'🔇 శబ్దం ఆన్',ready:'ఈ పేజీ సూచనలు వినడానికి సూచనలు వినండి నొక్కండి.',unsupported:'ఈ బ్రౌజర్‌లో వాయిస్ సదుపాయం లేదు. Androidలో Chrome ఉపయోగించండి.',muted:'వాయిస్ సూచనలు మ్యూట్‌లో ఉన్నాయి.',speaking:'పేజీ సూచనలు చెబుతోంది…',stopped:'వాయిస్ సూచనలు ఆపబడ్డాయి.',
+ role:'కిసాన్ మిలన్‌కు స్వాగతం. మీరు పంటలు అమ్మాలనుకుంటే రైతు ఎంపిక చేసుకోండి. మీరు పంటలు కొనాలనుకుంటే కొనుగోలుదారు ఎంపిక చేసుకోండి. పైన మీ భాషను ఎంచుకుని, కొనసాగడానికి మీ పాత్రను ఎంచుకోండి.',authFarmer:'రైతు లాగిన్. మీ నమోదిత ఇమెయిల్ మరియు పాస్‌వర్డ్ నమోదు చేయండి. కొత్తవారైతే ఖాతా సృష్టించండి ఎంచుకుని మీ పేరును కూడా నమోదు చేయండి.',authBuyer:'కొనుగోలుదారు లాగిన్. మీ నమోదిత ఇమెయిల్ మరియు పాస్‌వర్డ్ నమోదు చేయండి. కొత్తవారైతే ఖాతా సృష్టించండి ఎంచుకుని మీ పేరును కూడా నమోదు చేయండి.',
+ fDash:'రైతు డాష్‌బోర్డ్‌కు స్వాగతం. పంటను అమ్మడానికి లేదా జాబితా చేయడానికి పంట అమ్మండి ఎంచుకోండి. మార్కెట్ సమాచారం కోసం మండీ ధరలు, నాణ్యత కోసం నాణ్యత తనిఖీ, డెలివరీ వివరాల కోసం లాజిస్టిక్స్ ఎంచుకోండి.',fSell:'పంటను జాబితా చేయడానికి పంట పేరు, పరిమాణం, ఆశించిన ధర మరియు ప్రాంతాన్ని నమోదు చేయండి. వివరాలను తనిఖీ చేసి పంట జాబితాను సమర్పించండి.',fMandi:'ఈ పేజీలో మండీ మరియు మార్కెట్ సమాచారాన్ని చూడండి. నిర్ణయం తీసుకునే ముందు చూపిన సూచన ధరలు మరియు కొనుగోలుదారుల ఆఫర్లను పోల్చండి.',fQuality:'పంట నాణ్యత మరియు అందుబాటులో ఉన్న ధృవీకరణ దశల కోసం నాణ్యత తనిఖీ పేజీని ఉపయోగించండి.',fDelivery:'ఈ పేజీలో పికప్, డెలివరీ మరియు అంచనా రవాణా వివరాలను చూడండి.',fOrders:'ఇక్కడ కొనుగోలుదారుల ఆఫర్లు, ఆర్డర్లు మరియు చెల్లింపుల వివరాలను చూడండి. ఆఫర్‌ను పరిశీలించి అంగీకరించండి లేదా తిరస్కరించండి.',
+ bDash:'కొనుగోలుదారు డాష్‌బోర్డ్‌కు స్వాగతం. రైతుల పంటల జాబితాలను చూడటానికి పంటలను వెతకండి ఎంచుకోండి. నాణ్యత వివరాలు, ఆర్డర్లు మరియు డెలివరీ స్థితిని పరిశీలించండి.',bFind:'పంటలను వెతకండి పేజీలో అందుబాటులో ఉన్న రైతుల జాబితాలను చూడండి. ఆఫర్ పంపే ముందు పంట వివరాలను పరిశీలించండి.',bQuality:'ఈ పేజీలో పంట నాణ్యత మరియు ధృవీకరణ వివరాలను చూడండి.',bOrders:'ఈ పేజీలో మీ ఆర్డర్లు, అవసరాలు మరియు వాటి ప్రస్తుత స్థితిని చూడండి.',bTrack:'ఈ పేజీలో మీ డెలివరీ మరియు ఆర్డర్ పురోగతిని అనుసరించండి.',driver:'లాజిస్టిక్స్ విభాగానికి స్వాగతం. ఈ పేజీలో డెలివరీ వివరాలను పరిశీలించండి.'}
+};
+function voiceGuideTextForView(){
+ const d=voiceGuideCopy[state.lang]||voiceGuideCopy.en;
+ if(currentView==='view-role') return d.role;
+ if(currentView==='view-driver') return d.driver;
+ if(document.getElementById('auth-overlay') && !document.getElementById('auth-overlay').hidden) return state.authRole==='buyer'?d.authBuyer:d.authFarmer;
+ const map={'view-f-dashboard':'fDash','view-f-sell':'fSell','view-f-mandi':'fMandi','view-f-quality':'fQuality','view-f-delivery':'fDelivery','view-f-orders':'fOrders','view-b-dashboard':'bDash','view-b-find':'bFind','view-b-quality':'bQuality','view-b-orders':'bOrders','view-b-track':'bTrack'};
+ return d[map[currentView]]||d.role;
+}
+function updateVoiceGuideControls(){const d=voiceGuideCopy[state.lang]||voiceGuideCopy.en;const lang=document.getElementById('vg-language');if(lang)lang.value=state.lang;const play=document.getElementById('vg-play');if(play)play.textContent=d.play;const mute=document.getElementById('vg-mute');if(mute){mute.textContent=voiceGuideState.muted?d.unmute:d.mute;mute.setAttribute('aria-pressed',String(voiceGuideState.muted));}const head=document.getElementById('vg-heading');if(head)head.textContent=d.heading;}
+function setVoiceLanguage(lang){if(!['te','hi','en'].includes(lang))return;applyLang(lang);updateVoiceGuideControls();if(!voiceGuideState.muted) speakVoiceGuide(true);}
+function speakVoiceGuide(manual=false){const d=voiceGuideCopy[state.lang]||voiceGuideCopy.en;const status=document.getElementById('vg-status');if(voiceGuideState.muted){if(status)status.textContent=d.muted;return;}if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){if(status)status.textContent=d.unsupported;return;}const text=voiceGuideTextForView();voiceGuideState.lastText=text;voiceGuideState.lastView=currentView;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=({te:'te-IN',hi:'hi-IN',en:'en-IN'})[state.lang];utterance.rate=0.92;utterance.pitch=1;const voices=window.speechSynthesis.getVoices();const prefix=utterance.lang.toLowerCase();const match=voices.find(v=>v.lang&&v.lang.toLowerCase()===prefix)||voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(state.lang+'-'));if(match)utterance.voice=match;if(status)status.textContent=d.speaking;utterance.onend=()=>{if(status)status.textContent=text;};utterance.onerror=()=>{if(status)status.textContent=d.unsupported;};window.speechSynthesis.speak(utterance);voiceGuideState.hasInteracted=voiceGuideState.hasInteracted||manual;}
+function replayVoiceGuide(){voiceGuideState.hasInteracted=true;speakVoiceGuide(true);}
+function stopVoiceGuide(){if('speechSynthesis'in window)window.speechSynthesis.cancel();const status=document.getElementById('vg-status');if(status)status.textContent=(voiceGuideCopy[state.lang]||voiceGuideCopy.en).stopped;}
+function toggleVoiceMute(){voiceGuideState.muted=!voiceGuideState.muted;if(voiceGuideState.muted)stopVoiceGuide();updateVoiceGuideControls();if(voiceGuideState.muted){const status=document.getElementById('vg-status');if(status)status.textContent=(voiceGuideCopy[state.lang]||voiceGuideCopy.en).muted;}else replayVoiceGuide();}
+function autoSpeakCurrentView(){if(voiceGuideState.muted)return;const status=document.getElementById('vg-status');if(status)status.textContent=(voiceGuideCopy[state.lang]||voiceGuideCopy.en).ready;if(voiceGuideState.hasInteracted||currentView!=='view-role')speakVoiceGuide(false);}
 
 /* ---------------- NAV ---------------- */
 const farmerNav = [
@@ -1629,6 +1684,7 @@ function showView(id){
 
   buildNavRows();
   window.scrollTo({top:0, behavior:'instant' in window ? 'instant':'auto'});
+  autoSpeakCurrentView();
 }
 function lastHome(){ return prevHome; }
 
@@ -1639,6 +1695,7 @@ function selectRole(role){
   document.getElementById('auth-error').textContent='';
   document.getElementById('auth-overlay').hidden=false;
   document.getElementById('auth-email').focus();
+  voiceGuideState.hasInteracted=true; speakVoiceGuide(true);
 }
 function closeAuth(){ document.getElementById('auth-overlay').hidden=true; }
 function toggleAuthMode(){ state.authMode=state.authMode==='login'?'register':'login'; updateAuthMode(); }
@@ -2577,6 +2634,7 @@ function startOfferPolling(){ pollOffers(); setInterval(pollOffers,6000); }
 
 /* ---------------- INIT ---------------- */
 applyLang((()=>{try{return localStorage.getItem('kmLang')||'en';}catch(e){return 'en';}})());
+updateVoiceGuideControls();
 renderRecentListings();
 syncListingsFromBackend();
 runCalc();
