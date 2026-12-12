@@ -363,5 +363,83 @@ class Migration(unittest.TestCase):
         self.assertEqual(c.get("/api/listings/KM-OLD").get_json()["status"], "Sold")
 
 
+class OtpLogin(Base):
+    def setUp(self):
+        super().setUp()
+        os.environ["OTP_MODE"] = "demo"
+
+    def ask(self, phone="98765 43210"):
+        return self.c.post("/api/auth/otp/request", json={"phone": phone})
+
+    def test_full_flow_new_then_returning_user(self):
+        r = self.ask(); self.assertEqual(r.status_code, 200); code = r.get_json()["demoOtp"]
+        self.assertEqual(len(code), 6)
+        # right code, new number, no name yet -> asks for a name and keeps the code alive
+        r = self.c.post("/api/auth/otp/verify", json={"phone": "9876543210", "code": code, "role": "farmer"})
+        self.assertTrue(r.get_json()["needName"])
+        r = self.c.post("/api/auth/otp/verify", json={"phone": "+91 9876543210", "code": code, "role": "farmer", "name": "Ramesh"})
+        self.assertEqual(r.status_code, 200, r.data); self.assertTrue(r.get_json()["created"])
+        self.assertEqual(r.get_json()["user"]["name"], "Ramesh")
+        # code is single use
+        self.assertEqual(self.c.post("/api/auth/otp/verify", json={"phone": "9876543210", "code": code, "role": "farmer"}).status_code, 401)
+        # returning user: no name needed; role follows the selected screen
+        with km.db(write=True) as conn:
+            conn.execute("UPDATE otps SET last_sent=0,window_start=0")
+        code2 = self.ask().get_json()["demoOtp"]
+        r = self.c.post("/api/auth/otp/verify", json={"phone": "9876543210", "code": code2, "role": "buyer"})
+        self.assertEqual(r.status_code, 200); self.assertFalse(r.get_json()["created"]); self.assertEqual(r.get_json()["user"]["role"], "buyer")
+
+    def test_bad_numbers_rejected(self):
+        for p in ["", "12345", "5876543210", "abcdefghij", "98765432101234"]:
+            self.assertEqual(self.ask(p).status_code, 400, p)
+
+    def test_wrong_code_limit_and_expiry(self):
+        code = self.ask().get_json()["demoOtp"]
+        wrong = "000000" if code != "000000" else "111111"
+        for _ in range(5):
+            self.assertEqual(self.c.post("/api/auth/otp/verify", json={"phone": "9876543210", "code": wrong, "name": "X", "role": "farmer"}).status_code, 401)
+        # now locked, even the right code is refused
+        self.assertEqual(self.c.post("/api/auth/otp/verify", json={"phone": "9876543210", "code": code, "name": "X", "role": "farmer"}).status_code, 429)
+        with km.db(write=True) as conn:
+            conn.execute("UPDATE otps SET attempts=0, expires_at=1")
+        self.assertEqual(self.c.post("/api/auth/otp/verify", json={"phone": "9876543210", "code": code, "name": "X", "role": "farmer"}).status_code, 401)
+
+    def test_resend_gap_and_hourly_cap(self):
+        self.assertEqual(self.ask().status_code, 200)
+        self.assertEqual(self.ask().status_code, 429)   # too soon
+        for _ in range(4):
+            with km.db(write=True) as conn:
+                conn.execute("UPDATE otps SET last_sent=last_sent-100")
+            self.assertEqual(self.ask().status_code, 200)
+        with km.db(write=True) as conn:
+            conn.execute("UPDATE otps SET last_sent=last_sent-100")
+        self.assertEqual(self.ask().status_code, 429)   # 6th in an hour
+
+    def test_code_is_not_stored_in_plain_text(self):
+        code = self.ask().get_json()["demoOtp"]
+        with km.db() as conn:
+            row = conn.execute("SELECT * FROM otps").fetchone()
+        self.assertNotIn(code, "".join(str(v) for v in dict(row).values()))
+
+    def test_real_sms_mode_never_returns_code(self):
+        os.environ["OTP_MODE"] = "twilio"
+        for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM"):
+            os.environ.pop(k, None)
+        try:
+            r = self.ask()
+            self.assertEqual(r.status_code, 502); self.assertNotIn("demoOtp", r.get_json())
+            sent = []
+            km.send_sms = (lambda orig: (lambda p, c: sent.append((p, c))))(km.send_sms)
+            r = self.ask()
+            self.assertEqual(r.status_code, 200); self.assertNotIn("demoOtp", r.get_json()); self.assertEqual(len(sent), 1)
+        finally:
+            os.environ["OTP_MODE"] = "demo"
+
+    def test_email_login_still_works_and_page_not_cached(self):
+        self.c.post("/api/auth/register", json={"name": "A", "email": "a@b.co", "password": "password1", "role": "farmer"})
+        self.assertEqual(self.c.post("/api/auth/login", json={"email": "a@b.co", "password": "password1", "role": "farmer"}).status_code, 200)
+        self.assertIn("no-cache", self.c.get("/").headers["Cache-Control"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

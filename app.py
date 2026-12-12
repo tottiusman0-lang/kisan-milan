@@ -8,12 +8,22 @@ Environment variables (all optional):
   HOST              interface to bind (default 127.0.0.1; use 0.0.0.0 to test from a phone on the same Wi-Fi)
   KISAN_MILAN_DB    path of the SQLite database file
 
-Email/password registration and login are implemented for this local prototype. Google OAuth, payment processing and HTTPS are not configured.
+  OTP_MODE          demo (default: code is printed here and shown on screen - no SMS), twilio, or msg91
+  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM         needed for OTP_MODE=twilio
+  MSG91_AUTH_KEY, MSG91_TEMPLATE_ID                          needed for OTP_MODE=msg91
+
+Phone-number OTP login and email/password login are implemented for this local prototype. Google OAuth, payment processing and HTTPS are not configured.
 Do not expose it to the public internet as-is.
 """
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
+import json
+import secrets
+import urllib.parse
+import urllib.request
 import binascii
 import logging
 import math
@@ -114,6 +124,11 @@ def init_db() -> None:
             password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('farmer','buyer')),
             created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS otps (
+            phone TEXT PRIMARY KEY, code_hash TEXT NOT NULL, salt TEXT NOT NULL, expires_at REAL NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0, last_sent REAL NOT NULL, window_start REAL NOT NULL,
+            sends_in_window INTEGER NOT NULL DEFAULT 1
+        );
         CREATE TABLE IF NOT EXISTS listings (
             id TEXT PRIMARY KEY, crop_key TEXT NOT NULL, crop_name TEXT NOT NULL,
             quantity_kg REAL NOT NULL CHECK(quantity_kg >= 0), condition TEXT NOT NULL,
@@ -157,6 +172,7 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_offers_listing ON offers(listing_id);
         """)
     migrate_db()
+    migrate_phone_column()
 
 
 def migrate_db() -> None:
@@ -241,7 +257,9 @@ def text(value, limit: int, default: str = "") -> str:
 # ---------------------------------------------------------------------------
 @app.get("/")
 def home():
-    return send_from_directory(BASE_DIR, "index.html")
+    resp = send_from_directory(BASE_DIR, "index.html")
+    resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return resp
 
 
 @app.get("/favicon.ico")
@@ -322,6 +340,133 @@ def auth_login():
         actual_role = role
     return jsonify({"ok": True, "roleCorrected": actual_role != user["role"],
                     "user": {"id": user["id"], "name": user["full_name"], "email": user["email"], "role": actual_role}})
+
+# ---------------------------------------------------------------------------
+# Phone-number OTP login
+# ---------------------------------------------------------------------------
+OTP_TTL = 300          # a code is valid for 5 minutes
+OTP_RESEND_GAP = 30    # seconds between two codes for the same number
+OTP_MAX_PER_HOUR = 5
+OTP_MAX_TRIES = 5
+
+
+def otp_mode() -> str:
+    return os.environ.get("OTP_MODE", "demo").strip().lower()
+
+
+def clean_phone(raw) -> str:
+    """Return a 10-digit Indian mobile number or '' (accepts +91 / 91 / 0 prefixes, spaces, dashes)."""
+    digits = re.sub(r"\D", "", str(raw or ""))
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    return digits if re.fullmatch(r"[6-9]\d{9}", digits) else ""
+
+
+def otp_hash(phone: str, code: str, salt: str) -> str:
+    return hashlib.sha256(f"{salt}:{phone}:{code}".encode()).hexdigest()
+
+
+def send_sms(phone: str, code: str) -> None:
+    """Deliver the code. demo: print only. twilio / msg91: real SMS (needs your account + internet)."""
+    mode = otp_mode()
+    msg = f"{code} is your Kisan Milan login code. It is valid for 5 minutes. Do not share it."
+    if mode == "twilio":
+        sid, token, sender = (os.environ.get(k, "") for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM"))
+        if not (sid and token and sender):
+            raise RuntimeError("Twilio is not configured")
+        data = urllib.parse.urlencode({"To": "+91" + phone, "From": sender, "Body": msg}).encode()
+        req = urllib.request.Request(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json", data=data)
+        req.add_header("Authorization", "Basic " + base64.b64encode(f"{sid}:{token}".encode()).decode())
+        urllib.request.urlopen(req, timeout=10).read()
+    elif mode == "msg91":
+        key, tpl = os.environ.get("MSG91_AUTH_KEY", ""), os.environ.get("MSG91_TEMPLATE_ID", "")
+        if not (key and tpl):
+            raise RuntimeError("MSG91 is not configured")
+        payload = json.dumps({"template_id": tpl, "mobile": "91" + phone, "otp": code}).encode()
+        req = urllib.request.Request("https://control.msg91.com/api/v5/otp", data=payload,
+                                     headers={"authkey": key, "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=10).read()
+    else:
+        print(f"[DEMO OTP] {phone}: {code}", flush=True)
+
+
+@app.post("/api/auth/otp/request")
+def otp_request():
+    phone = clean_phone(body().get("phone"))
+    if not phone:
+        return error("Enter a valid 10-digit mobile number.")
+    now = datetime.now(timezone.utc).timestamp()
+    with db(write=True) as conn:
+        row = conn.execute("SELECT * FROM otps WHERE phone=?", (phone,)).fetchone()
+        window_start, sends = now, 1
+        if row:
+            wait = int(OTP_RESEND_GAP - (now - row["last_sent"]))
+            if wait > 0:
+                return error(f"Please wait {wait} seconds before asking for a new code.", 429)
+            if now - row["window_start"] < 3600:
+                window_start, sends = row["window_start"], row["sends_in_window"] + 1
+                if sends > OTP_MAX_PER_HOUR:
+                    return error("Too many codes requested. Please try again in an hour.", 429)
+        code = f"{secrets.randbelow(10**6):06d}"
+        salt = secrets.token_hex(8)
+        conn.execute("INSERT OR REPLACE INTO otps(phone,code_hash,salt,expires_at,attempts,last_sent,window_start,sends_in_window)"
+                     " VALUES(?,?,?,?,0,?,?,?)", (phone, otp_hash(phone, code, salt), salt, now + OTP_TTL, now, window_start, sends))
+    try:
+        send_sms(phone, code)
+    except Exception:
+        log.exception("Could not send OTP SMS")
+        with db(write=True) as conn:
+            conn.execute("DELETE FROM otps WHERE phone=?", (phone,))
+        return error("Could not send the SMS right now. Please try again, or sign in with email.", 502)
+    out = {"ok": True, "expiresIn": OTP_TTL, "resendIn": OTP_RESEND_GAP}
+    if otp_mode() == "demo":
+        out["demoOtp"] = code   # demo mode only: there is no SMS, so the screen shows the code
+    return jsonify(out)
+
+
+@app.post("/api/auth/otp/verify")
+def otp_verify():
+    data = body()
+    phone = clean_phone(data.get("phone"))
+    code = re.sub(r"\D", "", str(data.get("code") or ""))
+    role = text(data.get("role"), 20)
+    name = text(data.get("name"), 100)
+    if not phone or len(code) != 6:
+        return error("Enter the 6-digit code.")
+    now = datetime.now(timezone.utc).timestamp()
+    with db(write=True) as conn:
+        row = conn.execute("SELECT * FROM otps WHERE phone=?", (phone,)).fetchone()
+        if not row or row["expires_at"] < now:
+            return error("This code has expired. Please ask for a new one.", 401)
+        if row["attempts"] >= OTP_MAX_TRIES:
+            return error("Too many wrong attempts. Please ask for a new code.", 429)
+        if not hmac.compare_digest(row["code_hash"], otp_hash(phone, code, row["salt"])):
+            conn.execute("UPDATE otps SET attempts=attempts+1 WHERE phone=?", (phone,))
+            return error("Wrong code. Please check the SMS and try again.", 401)
+        user = conn.execute("SELECT id,full_name,role FROM users WHERE phone=?", (phone,)).fetchone()
+        if not user and not name:
+            # Code is right but this is a new number: keep the code alive and ask for a name.
+            return jsonify({"ok": True, "needName": True})
+        conn.execute("DELETE FROM otps WHERE phone=?", (phone,))
+        if not user:
+            if role not in ("farmer", "buyer"):
+                return error("Choose Farmer or Buyer.")
+            uid = str(uuid.uuid4())
+            conn.execute("INSERT INTO users(id,full_name,email,password_hash,role,created_at,phone) VALUES(?,?,?,?,?,?,?)",
+                         (uid, name, f"{phone}@phone.kisanmilan.local",
+                          generate_password_hash(secrets.token_hex(16)), role, now_iso(), phone))
+            user = {"id": uid, "full_name": name, "role": role}
+            created = True
+        else:
+            created = False
+            if role in ("farmer", "buyer") and user["role"] != role:
+                conn.execute("UPDATE users SET role=? WHERE id=?", (role, user["id"]))
+                user = {"id": user["id"], "full_name": user["full_name"], "role": role}
+    return jsonify({"ok": True, "created": created,
+                    "user": {"id": user["id"], "name": user["full_name"], "phone": phone, "role": user["role"]}})
+
 
 @app.get("/api/health")
 def health():
@@ -739,12 +884,20 @@ def stats():
     return jsonify(counts)
 
 
+def migrate_phone_column() -> None:  # called at the end of init_db()
+    with db(write=True) as conn:
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)")]
+        if "phone" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN phone TEXT")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL")
+
+
 # Create tables whenever the module is imported (python app.py, flask run, gunicorn, tests...).
 # The original only did this under `python app.py`, so any other way of starting it crashed.
 init_db()
 
 if __name__ == "__main__":
-    host = "0.0.0.0"
-    port = int(os.environ.get("PORT", 10000))
-    print(f"Kisan Milan server starting on port {port}")
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", 5000))
+    print(f"Kisan Milan running at http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}")
     app.run(host=host, port=port, debug=False, threaded=True)
