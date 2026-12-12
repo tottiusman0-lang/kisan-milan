@@ -556,13 +556,6 @@ h1.hero-title{font-size:clamp(42px,7vw,68px);max-width:760px}.role-hero + .secti
 <span class="badge badge-yellow" data-i18n="onTheWay">On the way</span>
 </div>
 </div>
-<div class="card" id="recent-listings-card" style="margin-top:16px;">
-<h3 style="margin:0 0 6px;font-size:16px;">🌾 Your recent crop listings</h3>
-<p style="font-size:12px;color:var(--muted);margin:0 0 8px;">Crop listings are saved to the Python server database.</p>
-<div id="recent-listings-list"><p style="font-size:13px;color:var(--muted);margin:8px 0;">No listings created yet. Use “Sell / List Crop” to add one.</p></div>
-<div class="btn-row"><button class="btn btn-secondary btn-sm" onclick="exportKisanMilanData()">⬇ Export data</button><button class="btn btn-ghost btn-sm" onclick="clearKisanMilanListings()">Clear demo listings</button></div>
-<p class="integration-note">Prototype note: this app uses a local SQLite database on the computer running Python. Add authentication and deployment security before public launch.</p>
-</div>
 <div class="card" style="margin-top:16px;"><h3 style="margin:0 0 10px;font-size:16px;">📥 Buyer offers</h3><div id="server-offers-list"><p style="font-size:13px;color:var(--muted);">Loading offers…</p></div></div>
 <div class="help-cta">
 <div class="ic">❓</div>
@@ -904,7 +897,7 @@ h1.hero-title{font-size:clamp(42px,7vw,68px);max-width:760px}.role-hero + .secti
 <div class="tile" onclick="showView('view-b-orders')"><div class="tile-icon">📋</div><div class="tile-label"><span data-i18n="myRequirements">Requirements</span><span class="arrow">→</span></div></div>
 <div class="tile" onclick="showView('view-b-find')"><div class="tile-icon">🤝</div><div class="tile-label"><span>Matched Kisan/FPO Lots</span><span class="arrow">→</span></div></div>
 <div class="tile" onclick="showView('view-b-quality')"><div class="tile-icon">🏷️</div><div class="tile-label"><span data-i18n="qtTitle">Quality Trust System</span><span class="arrow">→</span></div></div>
-<div class="tile" onclick="showView('view-b-offer')"><div class="tile-icon">💰</div><div class="tile-label"><span>Make Offer</span><span class="arrow">→</span></div></div>
+
 <div class="tile" onclick="showView('view-b-track')"><div class="tile-icon">🚚</div><div class="tile-label"><span data-i18n="trackDelivery">Delivery Tracking</span><span class="arrow">→</span></div></div>
 <div class="tile" onclick="showView('view-b-orders')"><div class="tile-icon">💳</div><div class="tile-label"><span>Payments</span><span class="arrow">→</span></div></div>
 <div class="tile" onclick="showView('view-b-history')" style="grid-column:1/-1;"><div class="tile-icon">⭐</div><div class="tile-label"><span data-i18n="transactionHistory">Transaction History</span><span class="arrow">→</span></div></div>
@@ -941,9 +934,6 @@ h1.hero-title{font-size:clamp(42px,7vw,68px);max-width:760px}.role-hero + .secti
 <p data-i18n="harvestToday" style="margin:0;font-size:12.5px;color:var(--muted);">Harvest: Today · 18 km away</p>
 <p style="margin:4px 0 0;font-size:11.5px;color:var(--muted);">👤 Listed by: Ramesh Kumar</p>
 <p style="margin:6px 0 0;font-size:14px;"><span data-i18n="expectedPriceLabel">Expected price</span>: <b>₹20/kg</b></p>
-<div class="btn-row" style="margin-top:14px;">
-<button class="btn btn-primary btn-sm" onclick="selectListingForOffer('tomato',null,1000,20,'Tomato')" style="flex:1;">💰 <span data-i18n="makeOfferBtn">Make Offer</span></button>
-</div>
 <div id="qtcard-ramesh-tomato" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);"></div>
 </div>
 <div class="card" data-cropkey="paddy" data-farmer="chevella">
@@ -955,9 +945,6 @@ h1.hero-title{font-size:clamp(42px,7vw,68px);max-width:760px}.role-hero + .secti
 <p data-i18n="harvestTomorrowNote" style="margin:0;font-size:12.5px;color:var(--muted);">Harvest: Tomorrow · 22 km away</p>
 <p style="margin:4px 0 0;font-size:11.5px;color:var(--muted);">🌾 Listed by: Chevella FPO / Farmer Cluster · Aggregated lot</p>
 <p style="margin:6px 0 0;font-size:14px;"><span data-i18n="expectedPriceLabel">Expected price</span>: <b>₹18/kg</b></p>
-<div class="btn-row" style="margin-top:14px;">
-<button class="btn btn-primary btn-sm" onclick="selectListingForOffer('paddy',null,2500,18,'Paddy')" style="flex:1;">💰 <span data-i18n="makeOfferBtn">Make Offer</span></button>
-</div>
 <div id="qtcard-chevella-paddy" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);"></div>
 </div>
 <div class="card" data-cropkey="chilli" data-farmer="suresh">
@@ -969,9 +956,6 @@ h1.hero-title{font-size:clamp(42px,7vw,68px);max-width:760px}.role-hero + .secti
 <p data-i18n="harvestToday" style="margin:0;font-size:12.5px;color:var(--muted);">Harvest: Today · 9 km away</p>
 <p style="margin:4px 0 0;font-size:11.5px;color:var(--muted);">👤 Listed by: Suresh (New Farmer)</p>
 <p style="margin:6px 0 0;font-size:14px;"><span data-i18n="expectedPriceLabel">Expected price</span>: <b>₹35/kg</b></p>
-<div class="btn-row" style="margin-top:14px;">
-<button class="btn btn-primary btn-sm" onclick="selectListingForOffer('greenChilli',null,300,35,'Green Chilli')" style="flex:1;">💰 <span data-i18n="makeOfferBtn">Make Offer</span></button>
-</div>
 <div id="qtcard-suresh-chilli" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);"></div>
 </div>
 </div>
@@ -1573,7 +1557,7 @@ function buildLangPills(){
 }
 
 /* ---------------- REGIONAL VOICE ASSISTANT ---------------- */
-const voiceGuideState={muted:false,lastText:'',lastView:'',hasInteracted:false};
+const voiceGuideState={muted:false,stopped:false,lastText:'',lastView:'',hasInteracted:false};
 const voiceGuideCopy={
  en:{heading:'Kisan Milan Voice Guide',play:'▶ Play guide',replay:'↻ Replay',mute:'🔊 Mute',unmute:'🔇 Unmute',ready:'Automatic guidance is ready. Tap Play guide to hear this page.',unsupported:'Speech playback is not supported in this browser. Try Chrome on Android.',muted:'Voice guidance is muted.',speaking:'Speaking page instructions…',stopped:'Voice guidance stopped.',
  role:'Welcome to Kisan Milan. Choose Farmer if you want to sell your crops, or Buyer if you want to purchase crops. Select your language above. Tap either role to continue.',authFarmer:'Farmer sign in. Enter your registered email address and password. If you are new, choose Create account and enter your name too.',authBuyer:'Buyer sign in. Enter your registered email address and password. If you are new, choose Create account and enter your name too.',
@@ -1588,21 +1572,34 @@ const voiceGuideCopy={
  fDash:'రైతు డాష్‌బోర్డ్‌కు స్వాగతం. పంటను అమ్మడానికి లేదా జాబితా చేయడానికి పంట అమ్మండి ఎంచుకోండి. మార్కెట్ సమాచారం కోసం మండీ ధరలు, నాణ్యత కోసం నాణ్యత తనిఖీ, డెలివరీ వివరాల కోసం లాజిస్టిక్స్ ఎంచుకోండి.',fSell:'పంటను జాబితా చేయడానికి పంట పేరు, పరిమాణం, ఆశించిన ధర మరియు ప్రాంతాన్ని నమోదు చేయండి. వివరాలను తనిఖీ చేసి పంట జాబితాను సమర్పించండి.',fMandi:'ఈ పేజీలో మండీ మరియు మార్కెట్ సమాచారాన్ని చూడండి. నిర్ణయం తీసుకునే ముందు చూపిన సూచన ధరలు మరియు కొనుగోలుదారుల ఆఫర్లను పోల్చండి.',fQuality:'పంట నాణ్యత మరియు అందుబాటులో ఉన్న ధృవీకరణ దశల కోసం నాణ్యత తనిఖీ పేజీని ఉపయోగించండి.',fDelivery:'ఈ పేజీలో పికప్, డెలివరీ మరియు అంచనా రవాణా వివరాలను చూడండి.',fOrders:'ఇక్కడ కొనుగోలుదారుల ఆఫర్లు, ఆర్డర్లు మరియు చెల్లింపుల వివరాలను చూడండి. ఆఫర్‌ను పరిశీలించి అంగీకరించండి లేదా తిరస్కరించండి.',
  bDash:'కొనుగోలుదారు డాష్‌బోర్డ్‌కు స్వాగతం. రైతుల పంటల జాబితాలను చూడటానికి పంటలను వెతకండి ఎంచుకోండి. నాణ్యత వివరాలు, ఆర్డర్లు మరియు డెలివరీ స్థితిని పరిశీలించండి.',bFind:'పంటలను వెతకండి పేజీలో అందుబాటులో ఉన్న రైతుల జాబితాలను చూడండి. ఆఫర్ పంపే ముందు పంట వివరాలను పరిశీలించండి.',bQuality:'ఈ పేజీలో పంట నాణ్యత మరియు ధృవీకరణ వివరాలను చూడండి.',bOrders:'ఈ పేజీలో మీ ఆర్డర్లు, అవసరాలు మరియు వాటి ప్రస్తుత స్థితిని చూడండి.',bTrack:'ఈ పేజీలో మీ డెలివరీ మరియు ఆర్డర్ పురోగతిని అనుసరించండి.',driver:'లాజిస్టిక్స్ విభాగానికి స్వాగతం. ఈ పేజీలో డెలివరీ వివరాలను పరిశీలించండి.'}
 };
+// Dedicated guidance for the Finance and Help pages (all supported languages).
+Object.assign(voiceGuideCopy.en,{
+ fFinance:'Financial Support page. Here you can review the Kisan Credit Card, Agriculture Infrastructure Fund and other listed farmer support schemes. Open an official scheme link to read its eligibility and application details. This page provides information; it does not submit an application for you.',
+ fHelp:'Help page. Read the answers to common questions about listing crops, quality samples and payments. If you need more assistance, use the support contact option. You can also return to the dashboard using the Back button.'
+});
+Object.assign(voiceGuideCopy.hi,{
+ fFinance:'वित्तीय सहायता पेज पर किसान क्रेडिट कार्ड, कृषि अवसंरचना निधि और अन्य किसान सहायता योजनाओं की जानकारी देखें। पात्रता और आवेदन की जानकारी पढ़ने के लिए आधिकारिक योजना लिंक खोलें। यह पेज जानकारी देता है; आपकी ओर से आवेदन जमा नहीं करता।',
+ fHelp:'सहायता पेज पर फसल सूचीबद्ध करने, गुणवत्ता नमूने और भुगतान से जुड़े सामान्य सवालों के जवाब पढ़ें। अधिक मदद के लिए सहायता संपर्क विकल्प चुनें। डैशबोर्ड पर लौटने के लिए Back बटन दबाएँ।'
+});
+Object.assign(voiceGuideCopy.te,{
+ fFinance:'ఆర్థిక సహాయ పేజీలో కిసాన్ క్రెడిట్ కార్డ్, అగ్రికల్చర్ ఇన్‌ఫ్రాస్ట్రక్చర్ ఫండ్ మరియు ఇతర రైతు సహాయ పథకాల వివరాలను చూడండి. అర్హత మరియు దరఖాస్తు వివరాల కోసం అధికారిక పథకం లింక్‌ను తెరవండి. ఈ పేజీ సమాచారం మాత్రమే ఇస్తుంది; మీ తరఫున దరఖాస్తు సమర్పించదు.',
+ fHelp:'సహాయం పేజీలో పంట జాబితా చేయడం, నాణ్యత నమూనాలు మరియు చెల్లింపుల గురించి సాధారణ ప్రశ్నలకు సమాధానాలు చూడండి. మరింత సహాయం కోసం సపోర్ట్ సంప్రదింపు ఎంపికను ఉపయోగించండి. డాష్‌బోర్డ్‌కు తిరిగి వెళ్లడానికి Back బటన్ నొక్కండి.'
+});
 function voiceGuideTextForView(){
  const d=voiceGuideCopy[state.lang]||voiceGuideCopy.en;
  if(currentView==='view-role') return d.role;
  if(currentView==='view-driver') return d.driver;
  if(document.getElementById('auth-overlay') && !document.getElementById('auth-overlay').hidden) return state.authRole==='buyer'?d.authBuyer:d.authFarmer;
- const map={'view-f-dashboard':'fDash','view-f-sell':'fSell','view-f-mandi':'fMandi','view-f-quality':'fQuality','view-f-delivery':'fDelivery','view-f-orders':'fOrders','view-b-dashboard':'bDash','view-b-find':'bFind','view-b-quality':'bQuality','view-b-orders':'bOrders','view-b-track':'bTrack'};
+ const map={'view-f-dashboard':'fDash','view-f-finance':'fFinance','view-f-help':'fHelp','view-f-sell':'fSell','view-f-mandi':'fMandi','view-f-quality':'fQuality','view-f-delivery':'fDelivery','view-f-orders':'fOrders','view-b-dashboard':'bDash','view-b-find':'bFind','view-b-quality':'bQuality','view-b-orders':'bOrders','view-b-track':'bTrack'};
  return d[map[currentView]]||d.role;
 }
 function updateVoiceGuideControls(){const d=voiceGuideCopy[state.lang]||voiceGuideCopy.en;const lang=document.getElementById('vg-language');if(lang)lang.value=state.lang;const play=document.getElementById('vg-play');if(play)play.textContent=d.play;const mute=document.getElementById('vg-mute');if(mute){mute.textContent=voiceGuideState.muted?d.unmute:d.mute;mute.setAttribute('aria-pressed',String(voiceGuideState.muted));}const head=document.getElementById('vg-heading');if(head)head.textContent=d.heading;}
-function setVoiceLanguage(lang){if(!['te','hi','en'].includes(lang))return;applyLang(lang);updateVoiceGuideControls();if(!voiceGuideState.muted) speakVoiceGuide(true);}
-function speakVoiceGuide(manual=false){const d=voiceGuideCopy[state.lang]||voiceGuideCopy.en;const status=document.getElementById('vg-status');if(voiceGuideState.muted){if(status)status.textContent=d.muted;return;}if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){if(status)status.textContent=d.unsupported;return;}const text=voiceGuideTextForView();voiceGuideState.lastText=text;voiceGuideState.lastView=currentView;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=({te:'te-IN',hi:'hi-IN',en:'en-IN'})[state.lang];utterance.rate=0.92;utterance.pitch=1;const voices=window.speechSynthesis.getVoices();const prefix=utterance.lang.toLowerCase();const match=voices.find(v=>v.lang&&v.lang.toLowerCase()===prefix)||voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(state.lang+'-'));if(match)utterance.voice=match;if(status)status.textContent=d.speaking;utterance.onend=()=>{if(status)status.textContent=text;};utterance.onerror=()=>{if(status)status.textContent=d.unsupported;};window.speechSynthesis.speak(utterance);voiceGuideState.hasInteracted=voiceGuideState.hasInteracted||manual;}
-function replayVoiceGuide(){voiceGuideState.hasInteracted=true;speakVoiceGuide(true);}
-function stopVoiceGuide(){if('speechSynthesis'in window)window.speechSynthesis.cancel();const status=document.getElementById('vg-status');if(status)status.textContent=(voiceGuideCopy[state.lang]||voiceGuideCopy.en).stopped;}
+function setVoiceLanguage(lang){if(!['te','hi','en'].includes(lang))return;applyLang(lang);updateVoiceGuideControls();if(!voiceGuideState.muted&&!voiceGuideState.stopped) speakVoiceGuide(true);}
+function speakVoiceGuide(manual=false){if(manual)voiceGuideState.stopped=false;const d=voiceGuideCopy[state.lang]||voiceGuideCopy.en;const status=document.getElementById('vg-status');if(voiceGuideState.muted){if(status)status.textContent=d.muted;return;}if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){if(status)status.textContent=d.unsupported;return;}const text=voiceGuideTextForView();voiceGuideState.lastText=text;voiceGuideState.lastView=currentView;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=({te:'te-IN',hi:'hi-IN',en:'en-IN'})[state.lang];utterance.rate=0.92;utterance.pitch=1;const voices=window.speechSynthesis.getVoices();const prefix=utterance.lang.toLowerCase();const match=voices.find(v=>v.lang&&v.lang.toLowerCase()===prefix)||voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(state.lang+'-'));if(match)utterance.voice=match;if(status)status.textContent=d.speaking;utterance.onend=()=>{if(status)status.textContent=text;};utterance.onerror=()=>{if(status)status.textContent=d.unsupported;};window.speechSynthesis.speak(utterance);voiceGuideState.hasInteracted=voiceGuideState.hasInteracted||manual;}
+function replayVoiceGuide(){voiceGuideState.stopped=false;voiceGuideState.hasInteracted=true;speakVoiceGuide(true);}
+function stopVoiceGuide(){voiceGuideState.stopped=true;if('speechSynthesis'in window)window.speechSynthesis.cancel();const status=document.getElementById('vg-status');if(status)status.textContent=(voiceGuideCopy[state.lang]||voiceGuideCopy.en).stopped;}
 function toggleVoiceMute(){voiceGuideState.muted=!voiceGuideState.muted;if(voiceGuideState.muted)stopVoiceGuide();updateVoiceGuideControls();if(voiceGuideState.muted){const status=document.getElementById('vg-status');if(status)status.textContent=(voiceGuideCopy[state.lang]||voiceGuideCopy.en).muted;}else replayVoiceGuide();}
-function autoSpeakCurrentView(){if(voiceGuideState.muted)return;const status=document.getElementById('vg-status');if(status)status.textContent=(voiceGuideCopy[state.lang]||voiceGuideCopy.en).ready;if(voiceGuideState.hasInteracted||currentView!=='view-role')speakVoiceGuide(false);}
+function autoSpeakCurrentView(){if(voiceGuideState.muted||voiceGuideState.stopped)return;const status=document.getElementById('vg-status');if(status)status.textContent=(voiceGuideCopy[state.lang]||voiceGuideCopy.en).ready;if(voiceGuideState.hasInteracted||currentView!=='view-role')speakVoiceGuide(false);}
 
 /* ---------------- NAV ---------------- */
 const farmerNav = [
@@ -1695,7 +1692,7 @@ function selectRole(role){
   document.getElementById('auth-error').textContent='';
   document.getElementById('auth-overlay').hidden=false;
   document.getElementById('auth-email').focus();
-  voiceGuideState.hasInteracted=true; speakVoiceGuide(true);
+  voiceGuideState.hasInteracted=true; if(!voiceGuideState.stopped) speakVoiceGuide(false);
 }
 function closeAuth(){ document.getElementById('auth-overlay').hidden=true; }
 function toggleAuthMode(){ state.authMode=state.authMode==='login'?'register':'login'; updateAuthMode(); }
